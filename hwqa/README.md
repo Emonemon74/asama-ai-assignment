@@ -5,10 +5,9 @@ Ask plain questions about the machine you're on (“How much RAM do I have?”, 
 ```
 you> Can I add more RAM, and how much?
   tools: get_memory_slots, get_memory_usage
-hwqa> Yes, you can add more RAM. You have one free slot and can add a module of up to 32.0 GiB (DDR4),
-      which would bring your total to 48.0 GiB. The board's maximum supported capacity is 64.0 GiB [...].
-      However, the firmware's DMI table might be conservative or outdated, so it's best to check the
-      laptop vendor's spec sheet before buying.
+hwqa> Yes, you can add more RAM. You have 16.0 GiB installed in one of two slots, with one slot still
+      free. You can add a module up to 32.0 GiB (DDR4, matching speed) to reach a total of 48.0 GiB. The
+      board's maximum is 64.0 GiB, but that would require replacing the existing module as well.
 you> and what about the GPU?
   tools: get_gpu_info
 hwqa> The GPU is an integrated Intel Iris Xe Graphics (Alder Lake-UP3 GT2). It's not a discrete graphics

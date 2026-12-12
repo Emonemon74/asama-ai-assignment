@@ -83,10 +83,10 @@
   <h2>Problem 2 · HWQA: a hardware assistant for your Linux laptop</h2>
   <pre class="term"><code><span class="u">you&gt;</span> Can I add more RAM, and how much?
 <span class="t">  tools: get_memory_slots, get_memory_usage</span>
-<span class="a">hwqa&gt;</span> Yes, you can add more RAM. You have one free slot and can add a module of up to 32.0 GiB
-      (DDR4), which would bring your total to 48.0 GiB. The board's maximum supported capacity is
-      64.0 GiB [...]. However, the firmware's DMI table might be conservative or outdated, so it's
-      best to check the laptop vendor's spec sheet before buying.
+<span class="a">hwqa&gt;</span> Yes, you can add more RAM. You have 16.0 GiB installed in one of two slots, with one slot
+      still free. You can add a module up to 32.0 GiB (DDR4, matching speed) to reach a total of
+      48.0 GiB. The board's maximum is 64.0 GiB, but that would require replacing the existing
+      module as well.
 <span class="u">you&gt;</span> and what about the GPU?
 <span class="t">  tools: get_gpu_info</span>
 <span class="a">hwqa&gt;</span> The GPU is an integrated Intel Iris Xe Graphics (Alder Lake-UP3 GT2). It's not a discrete
