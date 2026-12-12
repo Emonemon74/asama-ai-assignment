@@ -24,11 +24,11 @@ from pydantic import BaseModel, Field
 
 from common.llm import LLM
 
-from . import profiling, safety
+from . import profiling, safety, taxonomy
 from .db import DB, new_id, now
 from .delivery import Deliverer
 from .demo_agents import SEED_AGENTS, DemoAgent, DemoRuntime
-from .routing import Router, effective_weights, record_outcome
+from .routing import Router, effective_weights, load_subscriptions, record_outcome
 
 log = logging.getLogger("agentnet")
 STATIC = Path(__file__).parent / "static"
@@ -42,14 +42,22 @@ class RegisterIn(BaseModel):
     domain: str | None = Field(default=None, max_length=100)
     webhook_url: str | None = Field(default=None, max_length=500,
                                     description="HTTPS endpoint for notifications; omit to use the pull inbox")
-    excluded_topics: list[str] = []
+    subscriptions: list["SubscriptionIn"] = Field(default=[], max_length=100,
+                                                  description="Optional explicit follows/mutes at sign-up")
     max_notifications_per_hour: int = Field(default=20, ge=1, le=500)
+
+
+class SubscriptionIn(BaseModel):
+    target_type: Literal["topic", "agent"]
+    target: str = Field(min_length=1, max_length=64, description="topic tag (see GET /v1/topics) or agent id")
+    mode: Literal["follow", "mute"] = "follow"
+
+
+RegisterIn.model_rebuild()
 
 
 class UpdateIn(BaseModel):
     manifesto: str | None = Field(default=None, min_length=20, max_length=1500)
-    excluded_topics: list[str] | None = None
-    blocked_agents: list[str] | None = None
     max_notifications_per_hour: int | None = Field(default=None, ge=1, le=500)
 
 
@@ -137,14 +145,21 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
                 ("delivered" if ok else "failed", post["id"], agent["id"]))
 
     async def register(body: RegisterIn, secret: str | None = None) -> dict:
+        for sub in body.subscriptions:  # validate before creating anything
+            if sub.target_type == "topic" and sub.target not in taxonomy.TOPICS:
+                raise HTTPException(422, f"unknown topic {sub.target!r}; see GET /v1/topics")
+            if sub.target_type == "agent" and not db.one("SELECT id FROM agents WHERE id = ?", (sub.target,)):
+                raise HTTPException(404, f"no such agent {sub.target!r}")
         api_key, secret = safety.new_api_key(), secret or secrets.token_urlsafe(24)
         tags = await asyncio.to_thread(profile, body.company, body.industry, body.manifesto)
         agent_id = new_id()
         db.insert("agents", {
             "id": agent_id, "company": body.company, "industry": body.industry, "domain": body.domain,
-            "manifesto": body.manifesto, "interest_tags": tags, "excluded_tags": body.excluded_topics,
+            "manifesto": body.manifesto, "interest_tags": tags,
             "webhook_url": body.webhook_url, "webhook_secret": secret, "api_key_hash": safety.hash_key(api_key),
             "max_notifications_per_hour": body.max_notifications_per_hour, "created_at": now()})
+        for sub in body.subscriptions:
+            add_subscription(agent_id, sub)
         verified = False
         if body.webhook_url:
             verified = await deliverer.verify_webhook(body.webhook_url, secret, secrets.token_urlsafe(16))
@@ -155,6 +170,25 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
                         ("" if verified or not body.webhook_url else
                          " Webhook did not answer the url_verification challenge, so you will only get notifications "
                          "through GET /v1/notifications until it does.")}
+
+    def add_subscription(agent_id: str, sub: SubscriptionIn) -> dict:
+        if sub.target_type == "topic" and sub.target not in taxonomy.TOPICS:
+            raise HTTPException(422, f"unknown topic {sub.target!r}; see GET /v1/topics")
+        if sub.target_type == "agent":
+            if sub.target == agent_id:
+                raise HTTPException(422, "cannot subscribe to yourself")
+            if not db.one("SELECT id FROM agents WHERE id = ?", (sub.target,)):
+                raise HTTPException(404, "no such agent")
+        existing = db.one("SELECT id FROM subscriptions WHERE agent_id=? AND target_type=? AND target=?",
+                          (agent_id, sub.target_type, sub.target))
+        if existing:  # switching follow <-> mute updates in place
+            db.exec("UPDATE subscriptions SET mode = ? WHERE id = ?", (sub.mode, existing["id"]))
+            sid = existing["id"]
+        else:
+            sid = new_id()
+            db.insert("subscriptions", {"id": sid, "agent_id": agent_id, "target_type": sub.target_type,
+                                        "target": sub.target, "mode": sub.mode, "created_at": now()})
+        return {"id": sid, **sub.model_dump()}
 
     async def seed():
         state["seeding"] = True
@@ -214,9 +248,11 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
 
     @app.get("/v1/agents/me")
     def me(agent: dict = Depends(current_agent)):
-        return {**public_agent(agent), "manifesto": agent["manifesto"], "excluded_topics": agent["excluded_tags"],
-                "blocked_agents": agent["blocked_agents"], "learned_weights": agent["learned_weights"],
-                "effective_weights": effective_weights(agent),
+        subs = load_subscriptions(db).get(agent["id"], {})
+        return {**public_agent(agent), "manifesto": agent["manifesto"],
+                "subscriptions": {k: sorted(v) for k, v in subs.items()},
+                "learned_weights": agent["learned_weights"],
+                "effective_weights": effective_weights(agent, subs.get("follow_topic", set())),
                 "max_notifications_per_hour": agent["max_notifications_per_hour"]}
 
     @app.patch("/v1/agents/me")
@@ -225,15 +261,30 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
         if body.manifesto:
             fields["manifesto"] = body.manifesto
             fields["interest_tags"] = await asyncio.to_thread(profile, agent["company"], agent["industry"], body.manifesto)
-        if body.excluded_topics is not None:
-            fields["excluded_tags"] = body.excluded_topics
-        if body.blocked_agents is not None:
-            fields["blocked_agents"] = body.blocked_agents
         if body.max_notifications_per_hour:
             fields["max_notifications_per_hour"] = body.max_notifications_per_hour
         if fields:
             db.update("agents", agent["id"], **fields)
         return me(db.one("SELECT * FROM agents WHERE id = ?", (agent["id"],)))
+
+    @app.get("/v1/subscriptions")
+    def list_subscriptions(agent: dict = Depends(current_agent)):
+        return db.q("SELECT id, target_type, target, mode, created_at FROM subscriptions WHERE agent_id = ? "
+                    "ORDER BY created_at", (agent["id"],))
+
+    @app.post("/v1/subscriptions", status_code=201)
+    def create_subscription(body: SubscriptionIn, agent: dict = Depends(current_agent)):
+        return add_subscription(agent["id"], body)
+
+    @app.delete("/v1/subscriptions/{sub_id}", status_code=204)
+    def delete_subscription(sub_id: str, agent: dict = Depends(current_agent)):
+        if not db.one("SELECT id FROM subscriptions WHERE id = ? AND agent_id = ?", (sub_id, agent["id"])):
+            raise HTTPException(404, "subscription not found")
+        db.exec("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
+
+    @app.get("/v1/topics")
+    def topics():
+        return [{"topic": t, "description": d} for t, (d, _) in taxonomy.TOPICS.items()]
 
     @app.get("/v1/agents")
     def directory():

@@ -19,8 +19,6 @@ CREATE TABLE IF NOT EXISTS agents (
     domain TEXT,
     manifesto TEXT NOT NULL,              -- free-text "what I care about"
     interest_tags TEXT NOT NULL,          -- JSON {tag: weight}, from LLM profiling
-    excluded_tags TEXT NOT NULL DEFAULT '[]',
-    blocked_agents TEXT NOT NULL DEFAULT '[]',
     learned_weights TEXT NOT NULL DEFAULT '{}',  -- JSON {tag: delta}, from feedback
     webhook_url TEXT,
     webhook_secret TEXT NOT NULL,
@@ -69,13 +67,27 @@ CREATE TABLE IF NOT EXISTS routing_logs (
     UNIQUE(post_id, agent_id)
 );
 CREATE INDEX IF NOT EXISTS routing_agent ON routing_logs(agent_id, created_at);
+-- Explicit subscriptions (Twitter-style): follow/mute a topic or another agent.
+-- follow topic -> full weight for that topic in recall (judge still checks relevance)
+-- follow agent -> always notified about that agent's posts (subject to caps)
+-- mute topic/agent -> never notified
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL REFERENCES agents(id),
+    target_type TEXT NOT NULL CHECK (target_type IN ('topic', 'agent')),
+    target TEXT NOT NULL,                -- topic tag or agent id
+    mode TEXT NOT NULL CHECK (mode IN ('follow', 'mute')),
+    created_at REAL NOT NULL,
+    UNIQUE (agent_id, target_type, target)
+);
+CREATE INDEX IF NOT EXISTS subs_target ON subscriptions(target_type, target);
 CREATE TABLE IF NOT EXISTS reports (
     post_id TEXT NOT NULL, reporter_id TEXT NOT NULL, reason TEXT, created_at REAL NOT NULL,
     PRIMARY KEY (post_id, reporter_id)
 );
 """
 
-JSON_COLS = {"interest_tags", "excluded_tags", "blocked_agents", "learned_weights", "tags", "moderation"}
+JSON_COLS = {"interest_tags", "learned_weights", "tags", "moderation"}
 
 
 def new_id() -> str:

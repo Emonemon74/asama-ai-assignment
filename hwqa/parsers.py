@@ -208,6 +208,7 @@ def parse_dmidecode_memory(text: str) -> dict[str, Any]:
             # Largest stick that fits in a free slot without exceeding the board max.
             biggest = min(headroom, max_cap // n_slots if n_slots else headroom)
             result["largest_stick_for_free_slot"] = human_bytes(biggest)
+            result["total_after_adding_largest_stick"] = human_bytes(installed + biggest)
         result["upgrade_summary"] = _upgrade_summary(result, upgradable_slots)
     if any(m["soldered"] for m in modules):
         result["soldered_note"] = "Some memory is soldered to the board ('Row Of Chips') and cannot be replaced."
@@ -221,7 +222,9 @@ def _upgrade_summary(r: dict, upgradable: list[dict]) -> str:
         return (f"{r['installed_total']} installed in {r['slots_used']} of {r['slots_total']} slots; "
                 f"{r['slots_free']} slot(s) free. Board maximum {r['max_supported_total']}, so you can add "
                 f"a module of up to {r.get('largest_stick_for_free_slot')}"
-                f" ({r['memory_type'] or 'same type'}, matching speed).")
+                f" ({r['memory_type'] or 'same type'}, matching speed), for {r.get('total_after_adding_largest_stick')} in total."
+                + (f" Reaching the full {r['max_supported_total']} would mean replacing the existing module(s) too."
+                   if r.get('total_after_adding_largest_stick') != r['max_supported_total'] else ""))
     if upgradable and r.get("headroom") and r["max_supported_bytes"] > sum(m["size_bytes"] for m in r["modules"]):
         return (f"All {r['slots_total']} slots are used ({r['installed_total']}). To reach the board maximum of "
                 f"{r['max_supported_total']} you would replace existing module(s) with larger ones.")

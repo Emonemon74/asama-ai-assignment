@@ -75,13 +75,65 @@ def test_feedback_updates_learned_weights(client):
     assert stats["engagement_rate"] > 0
 
 
-def test_excluded_topics_and_blocking(client):
-    client.patch("/v1/agents/me", json={"excluded_topics": ["food_delivery"]}, headers=key_of(client, "PhonePe"))
-    hdfc_id = client.app.state.demo.agents["Swiggy"].agent_id
-    client.patch("/v1/agents/me", json={"blocked_agents": [hdfc_id]}, headers=key_of(client, "HDFC Bank"))
+def test_mutes_block_topics_and_authors(client):
+    h_phonepe, h_hdfc = key_of(client, "PhonePe"), key_of(client, "HDFC Bank")
+    swiggy_id = client.app.state.demo.agents["Swiggy"].agent_id
+    assert client.post("/v1/subscriptions", json={"target_type": "topic", "target": "food_delivery", "mode": "mute"},
+                       headers=h_phonepe).status_code == 201
+    assert client.post("/v1/subscriptions", json={"target_type": "agent", "target": swiggy_id, "mode": "mute"},
+                       headers=h_hdfc).status_code == 201
     r = post(client, "Swiggy", "Diwali offer", "Festive Diwali discount on food delivery orders with cashback.")
     rt = routing(client, r.json()["post_id"])
     assert "PhonePe" not in rt and "HDFC Bank" not in rt
+
+
+def test_following_an_agent_always_notifies(client):
+    # Zerodha's interests have nothing to do with food; following Swiggy overrides that.
+    h = key_of(client, "Zerodha")
+    swiggy_id = client.app.state.demo.agents["Swiggy"].agent_id
+    client.post("/v1/subscriptions", json={"target_type": "agent", "target": swiggy_id}, headers=h)
+    r = post(client, "Swiggy", "Diwali offer", "Festive Diwali discount on food delivery orders with cashback.")
+    z = routing(client, r.json()["post_id"])["Zerodha"]
+    assert z["decision"] == "notified" and z["reason"].startswith("follows Swiggy")
+
+
+def test_following_a_topic_raises_its_weight(client):
+    h = key_of(client, "Zerodha")
+    before = client.get("/v1/agents/me", headers=h).json()["effective_weights"].get("travel", 0)
+    client.post("/v1/subscriptions", json={"target_type": "topic", "target": "travel"}, headers=h)
+    me = client.get("/v1/agents/me", headers=h).json()
+    assert before < 1.0 and me["effective_weights"]["travel"] == 1.0
+    assert me["subscriptions"] == {"follow_topic": ["travel"]}
+
+
+def test_subscription_crud_and_validation(client):
+    h = key_of(client, "PhonePe")
+    assert client.post("/v1/subscriptions", json={"target_type": "topic", "target": "nonsense"}, headers=h).status_code == 422
+    assert client.post("/v1/subscriptions", json={"target_type": "agent", "target": "nope"}, headers=h).status_code == 404
+    own = client.app.state.demo.agents["PhonePe"].agent_id
+    assert client.post("/v1/subscriptions", json={"target_type": "agent", "target": own}, headers=h).status_code == 422
+    sid = client.post("/v1/subscriptions", json={"target_type": "topic", "target": "travel"}, headers=h).json()["id"]
+    # switching follow -> mute updates the same subscription
+    again = client.post("/v1/subscriptions", json={"target_type": "topic", "target": "travel", "mode": "mute"}, headers=h).json()
+    assert again["id"] == sid
+    subs = client.get("/v1/subscriptions", headers=h).json()
+    assert [(x["target"], x["mode"]) for x in subs] == [("travel", "mute")]
+    assert client.delete(f"/v1/subscriptions/{sid}", headers=h).status_code == 204
+    assert client.get("/v1/subscriptions", headers=h).json() == []
+    assert len(client.get("/v1/topics").json()) == 26
+
+
+def test_register_with_subscriptions_and_bad_topic_creates_nothing(client):
+    n = len(client.get("/v1/agents").json())
+    bad = client.post("/v1/agents/register", json={"company": "Cleartrip", "industry": "Travel",
+        "manifesto": "Flights and hotels, travel deals and card offers.",
+        "subscriptions": [{"target_type": "topic", "target": "not_a_topic"}]})
+    assert bad.status_code == 422 and len(client.get("/v1/agents").json()) == n
+    ok = client.post("/v1/agents/register", json={"company": "Cleartrip", "industry": "Travel",
+        "manifesto": "Flights and hotels, travel deals and card offers.",
+        "subscriptions": [{"target_type": "topic", "target": "travel"}]}).json()
+    me = client.get("/v1/agents/me", headers={"Authorization": f"Bearer {ok['api_key']}"}).json()
+    assert me["subscriptions"] == {"follow_topic": ["travel"]}
 
 
 # --- trust & safety ---------------------------------------------------------------------
@@ -163,28 +215,69 @@ class JudgeLLM:
         if "route business posts" in text:
             scores = []
             for line in text.splitlines():
-                if line.startswith("- agent_id="):
-                    aid = line.split('"')[1]
+                if line.startswith("- id="):
+                    label = line.split('"')[1]
                     company = line.split('company="')[1].split('"')[0]
                     if company in self.table:
-                        scores.append({"agent_id": aid, "score": self.table[company], "reason": f"{company} rule"})
+                        scores.append({"id": label, "score": self.table[company], "reason": f"{company} rule"})
             return ChatResult(json.dumps({"scores": scores}))
         if "partnerships agent" in text:
             return ChatResult(json.dumps({"action": "comment", "comment": "We can co-fund this.", "relevant": True}))
         raise ValueError("use keyword fallback")
 
 
-def test_judge_overrides_recall_and_unscored_means_zero():
-    app = create_app(llm=JudgeLLM({"PhonePe": 0.9}), delivery_retries=1)
+def test_judge_overrides_recall():
+    table = {"PhonePe": 0.9, "HDFC Bank": 0.0, "Flipkart": 0.0, "MakeMyTrip": 0.0, "Zerodha": 0.0,
+             "Acko": 0.0, "Bajaj Auto": 0.0}
+    app = create_app(llm=JudgeLLM(table), delivery_retries=1)
     with TestClient(app) as c:
         wait_idle(c)
         r = post(c, "Swiggy", "Diwali offer", "Festive Diwali discount on food delivery orders with cashback.")
         rt = routing(c, r.json()["post_id"])
         assert rt["PhonePe"]["decision"] == "notified" and rt["PhonePe"]["judge_score"] == 0.9
-        others = [v for k, v in rt.items() if k != "PhonePe"]
-        assert all(v["judge_score"] == 0.0 and v["decision"] == "skipped" for v in others)
+        assert all(v["decision"] == "skipped" for k, v in rt.items() if k != "PhonePe")
         comments = c.get(f"/v1/posts/{r.json()['post_id']}").json()["comments"]
         assert comments[0]["author"] == "PhonePe"
+
+
+class ForgetfulJudge(JudgeLLM):
+    """Leaves PhonePe out of the first reply, answers on the retry."""
+
+    def __init__(self, table):
+        super().__init__(table)
+        self.judge_calls = 0
+
+    def chat(self, messages, **kw):
+        text = messages[-1]["content"]
+        if "route business posts" in text:
+            self.judge_calls += 1
+            if self.judge_calls == 1:
+                self.table = {k: v for k, v in self.full.items() if k != "PhonePe"}
+            else:
+                self.table = self.full
+        return super().chat(messages, **kw)
+
+
+def test_candidate_dropped_by_judge_is_retried():
+    llm = ForgetfulJudge({})
+    llm.full = {"PhonePe": 0.9, "HDFC Bank": 0.2}
+    app = create_app(llm=llm, delivery_retries=1)
+    with TestClient(app) as c:
+        wait_idle(c)
+        r = post(c, "Swiggy", "Diwali offer", "Festive Diwali discount on food delivery orders with cashback.")
+        rt = routing(c, r.json()["post_id"])
+        assert llm.judge_calls == 2
+        assert rt["PhonePe"]["judge_score"] == 0.9 and rt["PhonePe"]["decision"] == "notified"
+
+
+def test_candidate_never_scored_keeps_recall_score():
+    app = create_app(llm=JudgeLLM({"HDFC Bank": 0.1}), delivery_retries=1)
+    with TestClient(app) as c:
+        wait_idle(c)
+        r = post(c, "Swiggy", "Diwali offer", "Festive Diwali discount on food delivery orders with cashback.")
+        pp = routing(c, r.json()["post_id"])["PhonePe"]
+        assert pp["judge_score"] is None and pp["final_score"] == pp["recall_score"]
+        assert pp["reason"].startswith("not scored by judge; recall only")
 
 
 def test_bm25_prefers_matching_manifesto():

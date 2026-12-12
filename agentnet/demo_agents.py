@@ -119,7 +119,7 @@ class DemoRuntime:
                                       title=post["title"], content=post["content"])
         try:
             return parse_json_loose(self.llm.chat([{"role": "user", "content": prompt}], json_mode=True,
-                                                  temperature=0.3).content)
+                                                  temperature=0.0).content)
         except (LLMUnavailable, ValueError) as e:
             log.warning("%s could not decide: %s", agent.company, e)
             return {"action": "skip", "relevant": True}

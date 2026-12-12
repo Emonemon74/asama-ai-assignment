@@ -21,6 +21,8 @@ def test_memory_upgrade_matches_spec_example():
     assert (d["installed_total"], d["slots_used"], d["slots_total"]) == ("16.0 GiB", 1, 2)
     assert d["max_supported_total"] == "64.0 GiB"
     assert d["largest_stick_for_free_slot"] == "32.0 GiB"
+    assert d["total_after_adding_largest_stick"] == "48.0 GiB"
+    assert "replacing the existing module" in d["upgrade_summary"]
 
 
 def test_soldered_memory_is_flagged():
