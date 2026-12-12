@@ -5,12 +5,16 @@ Ask plain questions about the machine you're on (“How much RAM do I have?”, 
 ```
 you> Can I add more RAM, and how much?
   tools: get_memory_slots, get_memory_usage
-hwqa> Yes. You have 16 GiB installed in one of two slots, with the second slot free. The board
-      supports up to 64 GiB total, so you can add a single module of up to 32 GiB (DDR4).
+hwqa> Yes, you can add more RAM. You have one free slot and can add a module of up to 32.0 GiB (DDR4),
+      which would bring your total to 48.0 GiB. The board's maximum supported capacity is 64.0 GiB [...].
+      However, the firmware's DMI table might be conservative or outdated, so it's best to check the
+      laptop vendor's spec sheet before buying.
 you> and what about the GPU?
   tools: get_gpu_info
-hwqa> You have integrated Intel Iris Xe Graphics, built into the processor.
+hwqa> The GPU is an integrated Intel Iris Xe Graphics (Alder Lake-UP3 GT2). It's not a discrete graphics
+      card, so it cannot be upgraded or replaced.
 ```
+*(Real output, qwen3.5:4b, on the bundled sample machine; [...] = trimmed.)*
 
 ## Run it
 
@@ -75,7 +79,7 @@ The slot layout and the board's maximum RAM come from the DMI tables, which need
 | **Scoped sudoers rule + `sudo -n`** | ✓ **Chosen.** `deploy/sudoers-hwqa` allows exactly `/usr/sbin/dmidecode -t memory`, nothing else. HWQA uses it only with `--allow-sudo` and calls `sudo -n` (non-interactive), so it fails fast instead of prompting. |
 | Small root helper daemon (Unix socket / polkit) | A good fit for a packaged desktop app; more moving parts than this needs. |
 
-Without root, `get_memory_slots` degrades gracefully. It still reports the RAM visible to the OS, puts “slot layout, module sizes and board maximum (needs root: …)” under `missing`, and the assistant answers: *“I cannot determine how much more RAM you can add. That needs root access to read the slot layout…”*
+Without root, `get_memory_slots` degrades gracefully. It still reports the RAM visible to the OS, puts “slot layout, module sizes and board maximum (needs root: …)” under `missing`, and the assistant answers (real output): *“I cannot determine if you can add more RAM because the tool requires root access to see the physical slot layout and the motherboard's maximum capacity.”*
 
 ### 4. Accuracy: no hallucinated specs
 

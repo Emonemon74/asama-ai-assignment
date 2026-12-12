@@ -74,7 +74,7 @@ def moderate(text: str, author_trust: float) -> Verdict:
     reasons = []
     for p in _INJECTION:
         if p.search(text):
-            reasons.append(f"instruction-like content: /{p.pattern[:40]}.../")
+            reasons.append(f"possible prompt injection (matched \"{p.search(text).group(0)}\")")
             break
     if len(URL.findall(text)) > 3:
         reasons.append("too many links")

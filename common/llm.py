@@ -46,7 +46,7 @@ class LLMUnavailable(RuntimeError):
 
 class OllamaLLM:
     def __init__(self, model: str = DEFAULT_MODEL, host: str = DEFAULT_HOST,
-                 timeout: float = 180.0, allow_remote: bool = False):
+                 timeout: float = 300.0, allow_remote: bool = False):
         hostname = urlparse(host).hostname or ""
         if hostname not in _LOCAL_HOSTS and not allow_remote:
             raise ValueError(
@@ -62,6 +62,7 @@ class OllamaLLM:
             "messages": messages,
             "stream": False,
             "think": False,
+            "keep_alive": "30m",  # avoid reloading the model between demo requests
             "options": {"temperature": temperature},
         }
         if tools:

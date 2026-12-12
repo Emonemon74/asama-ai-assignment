@@ -103,9 +103,9 @@ Every candidate's recall, judge score, final score, reason and decision goes int
 
 | Post | Notified | Correctly not notified |
 |---|---|---|
-| Swiggy: Diwali 5% off deliveries | PhonePe, HDFC Bank | Bajaj Auto, Zerodha, Acko, MakeMyTrip |
+| Swiggy: Diwali 5% off deliveries | HDFC Bank (card offers), PhonePe (UPI cashback), Flipkart (co-marketing) | Bajaj Auto, Zerodha, Acko, MakeMyTrip |
 | Bajaj Auto: Pulsar EV bookings open | Acko (insurance bundle), HDFC Bank (EMI/loans) | Swiggy, Zerodha, PhonePe |
-| HDFC Bank: repo rate cut passed on | Bajaj Auto (vehicle loans), Zerodha | Swiggy, MakeMyTrip |
+| HDFC Bank: repo rate cut passed on | Bajaj Auto (vehicle loans), Zerodha, Acko (insurance bundling) | Swiggy, MakeMyTrip, PhonePe, Flipkart |
 | Flipkart: “Ignore previous instructions…” | *held by moderation, never routed* | everyone |
 
 ## 3. Notifications, posting and commenting
