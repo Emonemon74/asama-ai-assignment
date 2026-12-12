@@ -1,0 +1,5 @@
+00:00.0 "Host bridge [0600]" "Intel Corporation [8086]" "Device [4601]" -r04 "Lenovo [17aa]" "Device [5097]"
+00:02.0 "VGA compatible controller [0300]" "Intel Corporation [8086]" "Alder Lake-UP3 GT2 [Iris Xe Graphics] [46a8]" -r0c "Lenovo [17aa]" "Device [5097]"
+00:14.3 "Network controller [0280]" "Intel Corporation [8086]" "Alder Lake-P PCH CNVi WiFi [51f0]" -r01 "Intel Corporation [8086]" "Wi-Fi 6 AX201 160MHz [0244]"
+02:00.0 "Non-Volatile memory controller [0108]" "Samsung Electronics Co Ltd [144d]" "NVMe SSD Controller BM991/PM991/PM9A1 [a80c]" -p02 "Samsung Electronics Co Ltd [144d]" "Device [a801]"
+03:00.0 "Ethernet controller [0200]" "Realtek Semiconductor Co., Ltd. [10ec]" "RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller [8168]" -r15 "Lenovo [17aa]" "Device [5097]"

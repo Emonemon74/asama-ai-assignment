@@ -1,0 +1,11 @@
+{
+   "blockdevices": [
+      {"name":"nvme0n1", "size":512110190592, "type":"disk", "model":"SAMSUNG MZVLQ512HBLU-00BL7", "rota":false, "tran":"nvme", "mountpoint":null, "fstype":null,
+         "children": [
+            {"name":"nvme0n1p1", "size":536870912, "type":"part", "model":null, "rota":false, "tran":"nvme", "mountpoint":"/boot/efi", "fstype":"vfat"},
+            {"name":"nvme0n1p2", "size":511571206144, "type":"part", "model":null, "rota":false, "tran":"nvme", "mountpoint":"/", "fstype":"ext4"}
+         ]
+      },
+      {"name":"loop0", "size":58363904, "type":"loop", "model":null, "rota":false, "tran":null, "mountpoint":"/snap/core18/2829", "fstype":"squashfs"}
+   ]
+}

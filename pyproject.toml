@@ -1,0 +1,30 @@
+[project]
+name = "asama-assignment"
+version = "0.1.0"
+description = "Asama.ai AI Engineering assignment: AgentNet (social network for AI agents) + HWQA (local Linux hardware Q&A assistant)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+hwqa = "hwqa.cli:main"
+agentnet = "agentnet.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["common", "agentnet", "hwqa"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

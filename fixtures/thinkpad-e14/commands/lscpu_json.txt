@@ -1,0 +1,37 @@
+{
+   "lscpu": [
+      {"field": "Architecture:", "data": "x86_64",
+         "children": [
+            {"field": "CPU op-mode(s):", "data": "32-bit, 64-bit"},
+            {"field": "Byte Order:", "data": "Little Endian"}
+         ]
+      },
+      {"field": "CPU(s):", "data": "12",
+         "children": [{"field": "On-line CPU(s) list:", "data": "0-11"}]
+      },
+      {"field": "Vendor ID:", "data": "GenuineIntel",
+         "children": [
+            {"field": "Model name:", "data": "12th Gen Intel(R) Core(TM) i5-1235U",
+               "children": [
+                  {"field": "CPU family:", "data": "6"},
+                  {"field": "Thread(s) per core:", "data": "2"},
+                  {"field": "Core(s) per socket:", "data": "10"},
+                  {"field": "Socket(s):", "data": "1"},
+                  {"field": "CPU max MHz:", "data": "4400.0000"},
+                  {"field": "CPU min MHz:", "data": "400.0000"},
+                  {"field": "Flags:", "data": "fpu vme de pse tsc msr pae mce sse sse2 ssse3 sse4_1 sse4_2 avx avx2 fma vmx aes"}
+               ]
+            }
+         ]
+      },
+      {"field": "Virtualization features:", "data": null,
+         "children": [{"field": "Virtualization:", "data": "VT-x"}]
+      },
+      {"field": "Caches (sum of all):", "data": null,
+         "children": [
+            {"field": "L2:", "data": "6.5 MiB (4 instances)"},
+            {"field": "L3:", "data": "12 MiB (1 instance)"}
+         ]
+      }
+   ]
+}
