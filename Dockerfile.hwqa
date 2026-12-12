@@ -1,0 +1,21 @@
+# Run HWQA on Linux from any host:
+#   docker build -f Dockerfile.hwqa -t hwqa .
+#   docker run --rm -it hwqa                 # talks to Ollama on the host
+# Inside a container lscpu/free/lsblk/lspci show the (virtual) machine Docker runs on;
+# battery and DMI data are usually absent, which exercises the "I can't determine" paths.
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        util-linux pciutils usbutils procps dmidecode \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY common common
+COPY hwqa hwqa
+COPY agentnet agentnet
+COPY fixtures fixtures
+RUN pip install --no-cache-dir .
+RUN useradd -m user
+USER user
+ENV OLLAMA_HOST=http://host.docker.internal:11434
+ENTRYPOINT ["hwqa"]
+CMD ["chat", "--verbose"]

@@ -1,0 +1,4 @@
+# /etc/sudoers.d/hwqa  -- install with:  sudo visudo -cf deploy/sudoers-hwqa && sudo install -m 0440 deploy/sudoers-hwqa /etc/sudoers.d/hwqa
+# Lets the HWQA user run exactly one read-only command as root, with exactly these
+# arguments, without a password. Nothing else gains privileges. Replace YOUR_USER.
+YOUR_USER ALL=(root) NOPASSWD: /usr/sbin/dmidecode -t memory
