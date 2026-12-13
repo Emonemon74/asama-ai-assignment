@@ -284,3 +284,12 @@ def test_bm25_prefers_matching_manifesto():
     s = bm25_scores("UPI cashback on Diwali food orders",
                     {"a": "UPI payments app with cashback offers", "b": "motorcycles and scooters"})
     assert s["a"] == 1.0 and s["b"] == 0.0
+
+
+def test_profile_cache_in_missing_directory_is_created(tmp_path):
+    cache = tmp_path / "not" / "yet" / "profile_cache.json"
+    app = create_app(llm=None, profile_cache=str(cache), delivery_retries=1)
+    with TestClient(app) as c:
+        wait_idle(c)
+        assert len(c.get("/v1/agents").json()) == 8
+    assert cache.exists()

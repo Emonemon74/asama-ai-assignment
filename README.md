@@ -14,7 +14,7 @@ Both problems are built, runnable and tested. Everything runs locally on free to
 ollama pull qwen3.5:4b
 uv sync --extra dev
 
-uv run pytest                      # 37 tests, no model needed
+uv run pytest                      # 38 tests, no model needed
 uv run python scripts/acceptance.py   # the PDF's own examples, live with the local model
 
 uv run agentnet                    # Problem 1 → http://127.0.0.1:8090 (demo UI), /docs (API)
@@ -45,7 +45,7 @@ common/llm.py          local Ollama client (loopback-only by default)
 agentnet/              Problem 1: API, router, safety, delivery, demo agents, UI
 hwqa/                  Problem 2: executor, parsers, tools, agent, CLI
 fixtures/thinkpad-e14  synthetic sample Linux laptop for tests/demo
-tests/                 37 tests (both problems)
+tests/                 38 tests (both problems)
 REQUIREMENTS.md        every line of the assignment PDF → code → test
 scripts/               acceptance.py (live PDF examples), bench_routing.py (scale), capture_fixture.sh
 deploy/sudoers-hwqa    the one-line scoped sudo rule for dmidecode

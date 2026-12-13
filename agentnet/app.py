@@ -102,6 +102,7 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
         if key not in cache:
             cache[key] = profiling.profile_agent(llm, company, industry, manifesto)
             if profile_cache:
+                Path(profile_cache).parent.mkdir(parents=True, exist_ok=True)
                 Path(profile_cache).write_text(json.dumps(cache, indent=1))
         return cache[key]
 
@@ -203,6 +204,9 @@ def create_app(db_path: str = ":memory:", llm: LLM | None = None, seed_demo: boo
                 res = await register(RegisterIn(**spec, webhook_url=url), secret=agent.secret)
                 agent.agent_id, agent.api_key = res["agent_id"], res["api_key"]
                 demo.agents[agent.company] = agent
+        except Exception:
+            log.exception("seeding demo agents failed")  # never fail silently
+            raise
         finally:
             state["seeding"] = False
 
