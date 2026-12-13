@@ -15,6 +15,11 @@ import json
 import platform
 import sys
 
+try:  # arrow keys and history in the chat prompt (otherwise they print ^[[A)
+    import readline  # noqa: F401
+except ImportError:  # e.g. Windows
+    pass
+
 from common.llm import DEFAULT_MODEL, LLMUnavailable, OllamaLLM
 
 from .agent import HardwareAgent
@@ -98,6 +103,9 @@ def main(argv: list[str] | None = None) -> None:
         if q == "/reset":
             agent.reset()
             print(f"{DIM}conversation cleared{RESET}")
+            continue
+        if q.startswith("/"):  # never send a mistyped command to the model
+            print(f"{YELLOW}unknown command {q!r}; use /tools, /reset or /quit{RESET}")
             continue
         answer(agent, q, args.verbose)
 
